@@ -49,6 +49,8 @@ def describe(desc: str) -> tuple[str, str]:
     if any(w in low for w in ("linked account", "internal transfer", "home loan", "loan repayment", "to loan", "offset",
                               "direct debit to account", "vanguard")):
         return "TRANSFER", "transfer"      # own accounts: loan repayments, Personal Investor auto-invest
+    if re.fullmatch(r"(transfer )?(to|from) account xx\d{3,4}", low):
+        return "TRANSFER", "transfer"      # bare account number, no name: Macquarie's own-account transfers (the mortgage repayment)
     if low.startswith("interest"):
         return "INTEREST", "income"
     if re.match(r"^(atm )?withdrawal", low):

@@ -16,6 +16,7 @@ No bank or Vanguard logins are used, stored or automated. This folder is code on
 1. You upload exports on `finance.html`. The browser encrypts them, and the worker keeps the ciphertext for up to 14 days.
 2. Every 15 minutes, `finance-sync.timer` runs `python -m fin.sync` under flock. It reads `/agent/finance/inbox`, decrypts new files, rebuilds from all raw files, refreshes category suggestions and `PUT`s the summary.
 3. The summary holds monthly totals only: balances, contributions, growth inputs and spending by category. No transactions or account numbers.
+   The exceptions are merchant-level lists: top discretionary merchants, and automatic payments (`fin/recurring.py`: each recurring debit's name, amount, cadence and last/next date, so the page can show what you're committed to).
 4. Emails go through `gh workflow run email-me.yml -R sh4unn/book-register` with fixed wording and no figures:
    - summary updated;
    - a budget was exceeded;

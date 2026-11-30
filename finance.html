@@ -195,7 +195,7 @@
     <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark">◐</button>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections">
-    <a href="#overview">Overview</a><a href="#discretionary">Discretionary</a><a href="#spending">Spending</a><a href="#trim">Trim review</a>
+    <a href="#overview">Overview</a><a href="#discretionary">Discretionary</a><a href="#spending">Spending</a><a href="#auto">Automatic</a><a href="#trim">Trim review</a>
     <a href="#wealth">Super &amp; investing</a><a href="#loan">Home loan</a><a href="#manage">Manage</a>
   </nav>
 </header>
@@ -216,6 +216,7 @@ const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov
 const mLabel = (m, long) => { const [y, mo] = m.split('-'); return long ? `${MONTHS[+mo - 1]} ${y}` : `${MONTHS[+mo - 1]} ${y.slice(2)}`; };
 const dLabel = iso => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 const AUD = new Intl.NumberFormat('en-AU', { style:'currency', currency:'AUD', maximumFractionDigits:0 });
+const CENTS = new Intl.NumberFormat('en-AU', { style:'currency', currency:'AUD' });
 const money = v => AUD.format(Math.round(v || 0));
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + AUD.format(Math.abs(Math.round(v)));
 const short = v => { const a = Math.abs(v), s = v < 0 ? '−' : ''; return a >= 1e6 ? `${s}$${(a / 1e6).toFixed(2)}m` : a >= 1e4 ? `${s}$${(a / 1e3).toFixed(0)}k` : a >= 1e3 ? `${s}$${(a / 1e3).toFixed(1)}k` : `${s}$${Math.round(a)}`; };
@@ -261,6 +262,7 @@ function render() {
   let html = heroSection() + overviewSection();
   if (S.discretionary?.months?.length) html += discretionarySection();
   if (S.bank?.length) html += spendingSection();
+  if (S.recurring?.items?.length) html += recurringSection();
   if (S.trim?.items?.length) html += trimSection();
   html += wealthSection();
   if (S.loan?.length) html += loanSection();
@@ -444,6 +446,27 @@ function moveControl(r, cats) {
       <input type="text" id="mvNote" placeholder="note, e.g. solar" maxlength="60" aria-label="Note" style="width:140px">
       <button class="btn small" id="mvSave" data-month="${esc(r.m)}">Move</button><span class="msg" id="mvMsg"></span></div>
     ${moves.length ? `<div class="note">${moves.map(a => `Moved ${money(a.amount)} from ${esc(a.from)} to ${esc(a.to)}${a.note ? ` (${esc(a.note)})` : ''} <button class="linkbtn" data-unmove="${esc(a.id)}">undo</button>`).join('<br>')}</div>` : ''}</div>`;
+}
+
+// ---------- automatic payments ----------
+function recurringSection() {
+  const R = S.recurring, act = R.items.filter(i => i.status === 'active'), gone = R.items.filter(i => i.status !== 'active');
+  const subs = act.filter(i => i.monthly < 100), year = R.monthly * 12;
+  const flags = i => [i.new ? '<span class="status warn">New</span>' : '', i.rose ? '<span class="status bad">Price up</span>' : '',
+    i.maybe ? '<span class="status" style="color:var(--muted);background:var(--card-2)" title="Only two charges so far, so this may be coincidence">2 charges</span>' : ''].join(' ');
+  const row = (i, when) => `<tr><td>${esc(i.name)} ${flags(i)}<small>${esc(i.cat)} · ${esc(i.cadence)}</small></td>
+    <td class="n">${CENTS.format(i.amount)}</td><td class="n">${money(i.monthly)}</td><td class="n">${when(i)}</td></tr>`;
+  const head = c => `<thead><tr><th>Payment</th><th style="text-align:right">Each</th><th style="text-align:right">Per month</th><th style="text-align:right">${c}</th></tr></thead>`;
+  return `<section id="auto"><h2>Automatic payments</h2><div class="sub">Debits that come out of Macquarie on a schedule, found from the transactions. Per month evens out weekly and fortnightly charges. Cards and other banks aren't included. Latest data: ${esc(dLabel(R.as_of))}.</div>
+    <div class="grid g4" style="margin-bottom:14px">
+      ${kpi('Committed each month', money(R.monthly), `${act.length} payments, ${money(year)} a year`)}
+      ${kpi('Small subscriptions', money(sum(subs, i => i.monthly)), `${subs.length} under $100 a month`)}
+      ${kpi('Stopped charging', String(gone.length), gone.length ? 'cancelled, or moved to a card?' : 'nothing overdue')}
+    </div>
+    <div class="card"><h3>Still charging <span>biggest first</span></h3><div class="table-scroll"><table>${head('Next')}<tbody>${act.map(i => row(i, x => esc(dLabel(x.next)))).join('')}</tbody></table></div>
+      <div class="msg" style="margin-top:10px">For each one: do you still use it, and is there a cheaper plan?</div></div>
+    ${gone.length ? `<div class="card" style="margin-top:14px"><h3>No charge since it was due <span>check these are really cancelled</span></h3><div class="table-scroll"><table>${head('Last charged')}<tbody>${gone.map(i => row(i, x => esc(dLabel(x.last)))).join('')}</tbody></table></div></div>` : ''}
+  </section>`;
 }
 
 function trimSection() {
@@ -859,6 +882,14 @@ function demo() {
     super:S_, invest:I_, bank:B_, loan:L_, categories:cats, adjustments:[],
     budgets:{ 'Groceries':550, 'Dining out':100, 'Shopping':250, 'Cash withdrawals':0, 'Buy now, pay later':0, 'Family':1350 },
     discretionary:{ target:500, target_from:'default', weekly_target:115.38, categories:disc, months:dMonths, weeks },
+    recurring:{ as_of:iso(now), monthly:2705, items:[
+      { name:'Home loan repayment', cat:'Housing', cadence:'monthly', amount:2140, monthly:2140, last:iso(new Date(Date.now() - 26 * 864e5)), next:iso(new Date(Date.now() + 4 * 864e5)), status:'active', new:false, rose:false, maybe:false },
+      { name:'Council Rates', cat:'Utilities', cadence:'fortnightly', amount:120, monthly:260, last:iso(new Date(Date.now() - 12 * 864e5)), next:iso(new Date(Date.now() + 2 * 864e5)), status:'active', new:false, rose:false, maybe:false },
+      { name:'City Gym', cat:'Health & fitness', cadence:'weekly', amount:45, monthly:195, last:iso(new Date(Date.now() - 3 * 864e5)), next:iso(new Date(Date.now() + 4 * 864e5)), status:'active', new:false, rose:false, maybe:false },
+      { name:'Internet', cat:'Utilities', cadence:'monthly', amount:89, monthly:89, last:iso(new Date(Date.now() - 24 * 864e5)), next:iso(new Date(Date.now() + 6 * 864e5)), status:'active', new:false, rose:true, maybe:false },
+      { name:'Video Streaming', cat:'Entertainment', cadence:'monthly', amount:14.99, monthly:14.99, last:iso(new Date(Date.now() - 18 * 864e5)), next:iso(new Date(Date.now() + 12 * 864e5)), status:'active', new:false, rose:false, maybe:false },
+      { name:'Smart Home Cloud', cat:'Shopping', cadence:'monthly', amount:6.5, monthly:6.5, last:iso(new Date(Date.now() - 27 * 864e5)), next:iso(new Date(Date.now() + 3 * 864e5)), status:'active', new:true, rose:false, maybe:true },
+      { name:'Music Streaming', cat:'Entertainment', cadence:'monthly', amount:11.99, monthly:11.99, last:iso(new Date(Date.now() - 95 * 864e5)), next:iso(new Date(Date.now() - 65 * 864e5)), status:'missed', new:false, rose:false, maybe:false } ] },
     trim:{ month:months[months.length - 2], bad:2, warn:2, living_target:1200, save_target:1000, items:[
       { level:'bad', title:'Cash: $420 in 3 withdrawals. Budget: $0.', detail:"Cash is spending you can't see. If it paid for something real, re-file it on the spending chart. If you can't say what it bought, that's the leak." },
       { level:'bad', title:'Dining out: $186 against a $100 budget, $86 over.', detail:'Either the budget is fantasy or the spending is. Pick one and fix it.' },
