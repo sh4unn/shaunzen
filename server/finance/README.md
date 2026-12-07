@@ -41,6 +41,7 @@ When `~/finance/.secrets/redbark_token` exists (a Redbark API key, mode 600), `f
 - Earlier daily balances are worked back from the current balance.
 - Run `python -m fin.sync --redbark` to fetch now.
 - The consent is read-only and lapses after at most 12 months, so renew it in Redbark.
+- Feed health (`fin/health.py`) is published in the summary as `feed`: `stale` if the last good fetch is over 24 hours old or the newest posted transaction is over 5 days old (a lapsed consent can still answer with nothing new). It shows as the **Bank feed** pill on `finance.html` and the **Finance** dot on the launcher, which also goes red if no good fetch has been reported for 2 days (finance-sync itself stopped). Dates only, no figures.
 - To check it's live: `journalctl -u finance-sync --since -7h | grep redbark` should show `redbark: N accounts, …` within the last 6 hours, and no `redbark skipped`.
 
 ## Personal Investor deposits from the bank

@@ -148,6 +148,7 @@
   <span class="s"><span class="dot" data-dot="server"></span>Server</span>
   <span class="s"><span class="dot" data-dot="home"></span>Home</span>
   <span class="s"><span class="dot" data-dot="energy"></span>Energy</span>
+  <span class="s"><span class="dot" data-dot="finance"></span>Finance</span>
   <span class="when" id="statusWhen"><a id="signIn" href="https://api.shaunzen.com/login?next=https%3A%2F%2Fshaunzen.com%2F">Sign in for live status</a></span>
   <span class="s" title="Search tools"><span class="kbd">⌘K</span></span>
 </div>
@@ -246,6 +247,7 @@
   function render(d){
     signedIn=true;
     for(const [k,v] of Object.entries(d.status||{})){const dot=document.querySelector(`[data-dot="${k}"]`);if(dot){dot.className='dot '+(v==='up'?'up':v==='down'?'down':'');dot.title=k+': '+v;}}
+    if(d.finance&&d.finance.newest){const fd=document.querySelector('[data-dot="finance"]');if(fd)fd.title+=' · bank data to '+d.finance.newest+(d.finance.error?' · '+d.finance.error:'');}
     $('#statusWhen').textContent='updated '+new Date(d.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
     const t=d.terminal; setLive('terminal', t ? (t.claude?'claude running':t.tmux?'session open · idle':'no session')+' · seen '+ago(t.last_seen) : 'server not reporting');
     const g=d.ha&&d.ha.groups;
