@@ -15,7 +15,7 @@ from . import categorise
 LIVING_TARGET = float(os.environ.get("FIN_LIVING_TARGET", 1200))     # everyday spending per month
 SAVE_TARGET = float(os.environ.get("FIN_SAVE_TARGET", 1000))         # into the offset per month
 NOT_LIVING = {"Family", "Utilities", "Housing"}                       # committed, reviewed separately
-DISCRETIONARY = {"Dining out", "Shopping", "Entertainment", "Travel", "Other", "Cash withdrawals", "Buy now, pay later"}
+DISCRETIONARY = {"Dining out", "Shopping", "Entertainment", "Aquarium", "Travel", "Other", "Cash withdrawals", "Buy now, pay later"}
 FAST_FOOD = ("MCDONALD", "KFC", "GUZMAN", "GYG", "UBER EATS", "SUSHI", "KEBAB", "BURGER", "HUNGRY", "DOMINO", "PIZZA",
              "SUBWAY", "RED ROOSTER", "MENULOG", "DOORDASH", "HJS")
 

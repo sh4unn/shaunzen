@@ -838,8 +838,8 @@ function demo() {
   const gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-9)) * Math.cos(2 * Math.PI * rnd());
   const now = new Date(), months = [];
   for (let k = 23; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }
-  const cats = ['Housing', 'Groceries', 'Dining out', 'Transport', 'Utilities', 'Health & fitness', 'Shopping', 'Entertainment', 'Travel', 'Family', 'Gifts & donations', 'Cash withdrawals', 'Buy now, pay later', 'Other'];
-  const disc = ['Dining out', 'Shopping', 'Entertainment', 'Travel', 'Cash withdrawals', 'Buy now, pay later', 'Other'];
+  const cats = ['Housing', 'Groceries', 'Dining out', 'Transport', 'Utilities', 'Health & fitness', 'Shopping', 'Entertainment', 'Aquarium', 'Travel', 'Family', 'Gifts & donations', 'Cash withdrawals', 'Buy now, pay later', 'Other'];
+  const disc = ['Dining out', 'Shopping', 'Entertainment', 'Aquarium', 'Travel', 'Cash withdrawals', 'Buy now, pay later', 'Other'];
   let sup = 142300, inv = 38200, bal = 18400, loanBal = 520000;
   const S_ = [], I_ = [], B_ = [], L_ = [];
   const vary = (b, sd) => Math.max(0, Math.round(b + gauss() * sd));

@@ -16,7 +16,7 @@ import os
 from . import categorise
 
 DEFAULT_TARGET = float(os.environ.get("FIN_DISC_TARGET", 500))   # until budgets cover the discretionary categories
-CATS = ["Dining out", "Shopping", "Entertainment", "Travel", "Cash withdrawals", "Buy now, pay later", "Other"]
+CATS = ["Dining out", "Shopping", "Entertainment", "Aquarium", "Travel", "Cash withdrawals", "Buy now, pay later", "Other"]
 
 
 def build(con, s: dict) -> dict | None:
