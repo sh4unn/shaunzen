@@ -18,12 +18,13 @@ import hashlib
 import json
 import os
 import sys
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import categorise, config, discretionary, model, recurring, redbark, remote, trim
+from . import categorise, config, discretionary, health, model, recurring, redbark, remote, trim
 
-EXT = {"csv": "csv", "pdf": "pdf"}
+STALE_S = 30 * 3600   # Redbark fetches every 6 h, so 30 h means several failed fetches in a row
 
 
 def now():
@@ -116,8 +117,19 @@ def main(argv: list[str]) -> int:
             if n_acc:
                 print(f"redbark: {n_acc} accounts, {n_new} new transactions")
             changed |= n_new > 0
+            if n_acc:
+                model.kv_set(con, "redbark_error", None)
         except Exception as e:  # noqa: BLE001 – a Redbark outage must not stop uploads or emails
-            print(f"redbark skipped: {str(e)[:80] if isinstance(e, RuntimeError) else type(e).__name__}")
+            why = str(e)[:80] if isinstance(e, RuntimeError) else type(e).__name__
+            model.kv_set(con, "redbark_error", why)
+            print(f"redbark skipped: {why}")
+        con.commit()
+
+    # feed health (see fin/health.py): republish when it changes, so the page and launcher dot stay current
+    feed = health.feed(con)
+    if feed != model.kv_get(con, "feed"):
+        print(f"feed: {feed['status']}")
+        changed = True
 
     if changed:
         results = model.rebuild(con)
@@ -133,6 +145,7 @@ def main(argv: list[str]) -> int:
         s["trim"] = trim.review(con, s)
         s["discretionary"] = discretionary.build(con, s)
         s["recurring"] = recurring.build(con, s)
+        s["feed"] = feed
         print(f"rebuilt: {len(results)} files, {sum(r[2] for r in results.values())} rows, {len(s['months'])} months, "
               f"{len(s['review'])} to review, {new_suggestions} new suggestions")
         if dry:
@@ -145,6 +158,8 @@ def main(argv: list[str]) -> int:
                 model.kv_set(con, "summary_hash", h)
                 con.commit()
                 print("summary published")
+            model.kv_set(con, "feed", feed)
+            con.commit()
     if not dry:
         if done:
             remote.call("POST", "/done", done)
@@ -191,6 +206,15 @@ def emails(con, stored_now: bool) -> None:
                               f"Last month's trim review: {r['bad']} red flag{'s' if r['bad'] != 1 else ''}, {r['warn']} warning{'s' if r['warn'] != 1 else ''}. "
                               f"No figures here. Read it at {config.PAGE}#trim"):
             model.kv_set(con, "trim_mail_sent", t.isoformat())
+
+    # bank feed stalled: no successful Redbark fetch for a day (consent lapsed, key revoked, outage). At most weekly.
+    if redbark.enabled():
+        ok, warned = model.kv_get(con, "redbark_at"), model.kv_get(con, "redbark_mail")
+        if ok and time.time() - ok > STALE_S and (not warned or warned < ok or time.time() - warned > 7 * 86400):
+            if remote.email("Finance: bank feed stalled",
+                            f"Macquarie transactions haven't come through Redbark for over a day. The consent may have lapsed: "
+                            f"check Redbark, then run finance-sync with --redbark. {config.PAGE}"):
+                model.kv_set(con, "redbark_mail", time.time())
 
     # export reminder: nothing uploaded since the 1st by REMINDER_DAY, once a month
     last = model.kv_get(con, "last_upload")

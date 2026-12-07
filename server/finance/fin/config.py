@@ -26,7 +26,7 @@ TRIM_EMAIL_ON = os.environ.get("FIN_TRIM_EMAIL_ON", "2026-12-12")   # one-off "t
 
 # Spending categories shown on the page, in this order. The non-spending ones are kept out of the totals.
 SPEND_CATEGORIES = ["Housing", "Groceries", "Dining out", "Transport", "Utilities", "Health & fitness",
-                    "Shopping", "Entertainment", "Travel", "Family", "Gifts & donations", "Cash withdrawals", "Buy now, pay later", "Other"]
+                    "Shopping", "Entertainment", "Aquarium", "Travel", "Family", "Gifts & donations", "Cash withdrawals", "Buy now, pay later", "Other"]
 INCOME, TRANSFER = "Income", "Transfer"
 ALL_CATEGORIES = SPEND_CATEGORIES + [INCOME, TRANSFER]
 

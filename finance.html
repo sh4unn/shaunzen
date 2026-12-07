@@ -276,7 +276,16 @@ function renderStatus() {
   $('#status').innerHTML = (DEMO ? `<span class="pill demo">Demo data</span>` : '') + ACCOUNTS.map(a => {
     const d = S.asOf?.[a.k], stale = !d || age(d) > 40;
     return `<span class="pill${stale ? ' stale' : ''}" title="${esc(a.label)}">${esc(a.label.replace('Vanguard ', ''))} · ${d ? dLabel(d) : 'no data'}</span>`;
-  }).join('');
+  }).join('') + feedPill();
+}
+
+// Redbark (Macquarie) feed health from the server (fin/health.py). Shown only when the server reports it.
+function feedPill() {
+  const f = S.feed;
+  if (!f || f.status === 'off') return '';
+  const bad = f.status !== 'ok';
+  const tip = `Last good fetch ${f.fetched || 'never'}${f.error ? ` · ${f.error}` : ''}`;
+  return `<span class="pill${bad ? ' stale' : ''}" title="${esc(tip)}">Bank feed · ${bad ? 'stalled' : 'live'}${f.newest ? ` · to ${dLabel(f.newest)}` : ''}</span>`;
 }
 
 const kpi = (k, v, s) => `<div class="card kpi"><div class="k">${esc(k)}</div><div class="v num">${v}</div><div class="s">${s}</div></div>`;
@@ -838,8 +847,8 @@ function demo() {
   const gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-9)) * Math.cos(2 * Math.PI * rnd());
   const now = new Date(), months = [];
   for (let k = 23; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }
-  const cats = ['Housing', 'Groceries', 'Dining out', 'Transport', 'Utilities', 'Health & fitness', 'Shopping', 'Entertainment', 'Travel', 'Family', 'Gifts & donations', 'Cash withdrawals', 'Buy now, pay later', 'Other'];
-  const disc = ['Dining out', 'Shopping', 'Entertainment', 'Travel', 'Cash withdrawals', 'Buy now, pay later', 'Other'];
+  const cats = ['Housing', 'Groceries', 'Dining out', 'Transport', 'Utilities', 'Health & fitness', 'Shopping', 'Entertainment', 'Aquarium', 'Travel', 'Family', 'Gifts & donations', 'Cash withdrawals', 'Buy now, pay later', 'Other'];
+  const disc = ['Dining out', 'Shopping', 'Entertainment', 'Aquarium', 'Travel', 'Cash withdrawals', 'Buy now, pay later', 'Other'];
   let sup = 142300, inv = 38200, bal = 18400, loanBal = 520000;
   const S_ = [], I_ = [], B_ = [], L_ = [];
   const vary = (b, sd) => Math.max(0, Math.round(b + gauss() * sd));
@@ -901,6 +910,7 @@ function demo() {
       { id:'d2', merchant:'AMAZON MKTPLC AU SYDNEY', count:3, suggested:'Shopping' },
       { id:'d3', merchant:'TO A PERSON', count:6, suggested:'Other' },
     ],
+    feed:{ status:'ok', fetched:daysAgo(0).slice(0, 10), newest:daysAgo(1).slice(0, 10), error:null },
     uploads:[{ type:'vpi-pdf', at:daysAgo(3), status:'processed', rows:3 }, { type:'super-csv', at:daysAgo(3), status:'processed', rows:22 }],
   };
 }
