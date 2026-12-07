@@ -357,6 +357,7 @@ async function summary(env) {
   }
   const fresh = hb && (Date.now() - Date.parse(hb.at)) / 1000 < HEARTBEAT_STALE_S;
   const inbox = (await listInbox(env)).length;
+  const feed = await env.STATE.get('fin:feed', 'json');
   return {
     at: new Date().toISOString(),
     status: {
@@ -364,12 +365,23 @@ async function summary(env) {
       terminal: fresh ? (hb.ttyd && hb.tunnel ? 'up' : 'down') : hb ? 'down' : 'unknown',
       home: base.homeUp ? 'up' : 'down',
       energy: base.energyUp ? 'up' : 'down',
+      finance: financeFeedStatus(feed),
     },
+    finance: feed,
     terminal: hb ? { claude: !!hb.claude, tmux: !!hb.tmux, last_seen: hb.at, uptime_s: hb.uptime_s, load: hb.load } : null,
     ha: base.ha,
     reading: base.reading,
     inbox_pending: inbox,
   };
+}
+
+// The Finance dot: the server's own verdict (fin/health.py), and 'down' if its last good Redbark fetch is more than
+// two days old, which also catches finance-sync itself having stopped (then nobody updates the verdict).
+const FIN_FEED_STALE_DAYS = 2;
+function financeFeedStatus(feed) {
+  if (!feed || feed.status === 'off') return 'unknown';
+  const age = feed.fetched ? (Date.now() - Date.parse(feed.fetched + 'T00:00:00+10:00')) / 864e5 : Infinity;
+  return feed.status === 'ok' && age < FIN_FEED_STALE_DAYS + 1 ? 'up' : 'down';
 }
 
 async function probe(u) {
@@ -838,7 +850,7 @@ async function coachApprove(env, body, who) {
 // only ever holds ciphertext. The server polls /agent/finance/*, decrypts and parses on its own disk, then PUTs back
 // a summary (monthly totals only: no transactions, no account numbers). Budgets and confirmed categories go the
 // other way. Agent routes use their own FINANCE_SECRET (not AGENT_SECRET), so the other agents can't read them.
-// KV: fin:summary, fin:pubkey, fin:budgets, fin:catq (confirmed categories not yet picked up), fin:balq (balances typed
+// KV: fin:summary, fin:feed (the summary's Redbark feed health, for the launcher dot), fin:pubkey, fin:budgets, fin:catq (confirmed categories not yet picked up), fin:balq (balances typed
 // on the page, not yet picked up), fin:uploads (log),
 // fin:up:<id> (encrypted file, expires after 14 days whether or not it was picked up).
 const FIN_MAX_BYTES = 12 * 1024 * 1024;   // page allows 10 MB; the envelope adds a little
@@ -994,6 +1006,9 @@ async function financeAgent(req, env, url) {
     const s = JSON.parse(text);
     if (!Array.isArray(s.months)) return json({ error: 'bad summary' }, 400);
     await env.STATE.put('fin:summary', text);
+    // Feed health (Redbark), copied to its own small key so the launcher's /summary needn't parse the whole thing.
+    const feed = s.feed ? JSON.stringify(s.feed) : null;
+    if (feed && feed !== await env.STATE.get('fin:feed')) await env.STATE.put('fin:feed', feed);
     return json({ ok: true });
   }
   if (req.method === 'PUT' && p === '/pubkey') {
