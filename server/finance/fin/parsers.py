@@ -134,7 +134,6 @@ def macquarie_pdf(text: str) -> Parsed:
     try:
         i = lines.index("Account No.")
         acct = re.sub(r"\D", "", lines[i + 1])
-        bsb = re.sub(r"\D", "", lines[lines.index("BSB") + 1]) if "BSB" in lines else ""
     except (ValueError, IndexError):
         raise Unrecognised("no account number found") from None
     # keyed by the last 4 digits, the only part open banking (Redbark) exposes, so both sources land on one account

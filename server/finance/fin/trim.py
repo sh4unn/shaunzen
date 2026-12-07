@@ -10,7 +10,7 @@ import os
 from collections import Counter, defaultdict
 from statistics import median
 
-from . import categorise, config
+from . import categorise
 
 LIVING_TARGET = float(os.environ.get("FIN_LIVING_TARGET", 1200))     # everyday spending per month
 SAVE_TARGET = float(os.environ.get("FIN_SAVE_TARGET", 1000))         # into the offset per month

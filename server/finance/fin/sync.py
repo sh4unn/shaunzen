@@ -18,12 +18,13 @@ import hashlib
 import json
 import os
 import sys
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from . import categorise, config, discretionary, model, recurring, redbark, remote, trim
 
-EXT = {"csv": "csv", "pdf": "pdf"}
+STALE_S = 30 * 3600   # Redbark fetches every 6 h, so 30 h means several failed fetches in a row
 
 
 def now():
@@ -191,6 +192,15 @@ def emails(con, stored_now: bool) -> None:
                               f"Last month's trim review: {r['bad']} red flag{'s' if r['bad'] != 1 else ''}, {r['warn']} warning{'s' if r['warn'] != 1 else ''}. "
                               f"No figures here. Read it at {config.PAGE}#trim"):
             model.kv_set(con, "trim_mail_sent", t.isoformat())
+
+    # bank feed stalled: no successful Redbark fetch for a day (consent lapsed, key revoked, outage). At most weekly.
+    if redbark.enabled():
+        ok, warned = model.kv_get(con, "redbark_at"), model.kv_get(con, "redbark_mail")
+        if ok and time.time() - ok > STALE_S and (not warned or warned < ok or time.time() - warned > 7 * 86400):
+            if remote.email("Finance: bank feed stalled",
+                            f"Macquarie transactions haven't come through Redbark for over a day. The consent may have lapsed: "
+                            f"check Redbark, then run finance-sync with --redbark. {config.PAGE}"):
+                model.kv_set(con, "redbark_mail", time.time())
 
     # export reminder: nothing uploaded since the 1st by REMINDER_DAY, once a month
     last = model.kv_get(con, "last_upload")
