@@ -91,11 +91,11 @@ Standard home-btn CSS:
 
 ## Home server
 
-Everything that used to run on AWS EC2 (`claude-code-server`, Sydney) is moving to a ThinkCentre at home running Ubuntu Server, Tailscale hostname `homelab`. AWS is being shut down: don't add new AWS dependencies or links.
+Everything that used to run on AWS EC2 (`claude-code-server`, Sydney) moved on 2026-12-12 to a ThinkCentre at home running Ubuntu Server, Tailscale hostname `homelab`, user `shaun`. AWS is being shut down: don't add new AWS dependencies or links. Failed jobs alert Shaun through systemd `OnFailure=ntfy-unit-failed@%n.service` (ntfy topic `homelab-alerts` and his Telegram bot).
 
 - The launcher's **Homelab** section links to its apps as `http://homelab:<port>` (Immich 2283, Jellyfin 8096, Paperless 8000, Forgejo 3000, Uptime Kuma 3001, Sonarr 8989, Radarr 7878, Prowlarr 9696, Bazarr 6767, Calibre-Web 8083, ntfy 8090, Scrutiny 8080; Homepage dashboard on 80). They only open on a device with Tailscale on and MagicDNS enabled. The repo is public, so only hostnames and ports go here: never Tailscale IPs, auth keys, API keys or passwords.
 - Services that need to be reachable off the tailnet (`terminal.`, `api.` callers) go through Cloudflare Tunnel + Access from the home server, as before.
-- `server/install-agent.sh`, `server/finance/setup.sh` and `server/finance/systemd/` still use EC2-era paths (`ec2-user`, SSM). Port them when the jobs move; until then treat the paths as the old layout.
+- `server/install-agent.sh`, `server/finance/setup.sh` and `server/finance/systemd/` use the homelab layout (`/home/shaun`, run with sudo).
 
 ## Live data (signed-in only)
 

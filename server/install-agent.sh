@@ -1,7 +1,7 @@
 #!/bin/bash
-# Installs the shaunzen-agent on the EC2 claude-code-server (run as root via SSM).
+# Installs the shaunzen-agent on the home server homelab (run with sudo).
 # - heartbeat to api.shaunzen.com every minute (server/terminal/claude status)
-# - pulls notes sent from the shaunzen.com capture box into ~ec2-user/inbox.md
+# - pulls notes sent from the shaunzen.com capture box into ~shaun/inbox.md
 # - adds iPhone home-screen tags to the ttyd terminal page
 # The bearer secret is passed in AGENT_SECRET and stored root-only; it is never committed.
 set -euo pipefail
@@ -17,7 +17,7 @@ import json, os, pwd, subprocess, urllib.request
 
 API = "https://api.shaunzen.com/agent"
 SECRET = open("/etc/shaunzen-agent/secret").read().strip()
-INBOX = "/home/ec2-user/inbox.md"
+INBOX = "/home/shaun/inbox.md"
 
 
 def ok(cmd):
@@ -40,8 +40,8 @@ call("/heartbeat", {
     "load": " ".join(open("/proc/loadavg").read().split()[:3]),
     "ttyd": ok(["systemctl", "is-active", "-q", "ttyd"]),
     "tunnel": ok(["systemctl", "is-active", "-q", "cloudflared"]),
-    "tmux": ok(["sudo", "-u", "ec2-user", "tmux", "has-session", "-t", "claude"]),
-    "claude": ok(["pgrep", "-u", "ec2-user", "-x", "claude"]) or ok(["pgrep", "-u", "ec2-user", "-f", "/bin/claude"]),
+    "tmux": ok(["sudo", "-u", "shaun", "tmux", "has-session", "-t", "claude"]),
+    "claude": ok(["pgrep", "-u", "shaun", "-x", "claude"]) or ok(["pgrep", "-u", "shaun", "-f", "/bin/claude"]),
 })
 
 items = call("/inbox")
@@ -53,7 +53,7 @@ if items:
         for it in items:
             text = it["text"].replace("\n", "\n  ")
             f.write(f"- [ ] {it['at'][:16].replace('T', ' ')} UTC: {text}\n")
-    u = pwd.getpwnam("ec2-user")
+    u = pwd.getpwnam("shaun")
     os.chown(INBOX, u.pw_uid, u.pw_gid)
     call("/ack", {"ids": [it["id"] for it in items]})
 PY
@@ -80,8 +80,8 @@ WantedBy=timers.target
 UNIT
 
 # Tell Claude on the server about the inbox.
-C=/home/ec2-user/.claude/CLAUDE.md
-install -d -o ec2-user -g ec2-user /home/ec2-user/.claude
+C=/home/shaun/.claude/CLAUDE.md
+install -d -o shaun -g shaun /home/shaun/.claude
 if ! grep -q 'shaunzen inbox' "$C" 2>/dev/null; then
   cat >> "$C" <<'MD'
 
@@ -90,7 +90,7 @@ Notes and tasks sent from the capture box on shaunzen.com land in `~/inbox.md` (
 At the start of a session, or when asked to "check the inbox", read it, act on open items, and tick them off.
 MD
 fi
-chown ec2-user:ec2-user "$C"
+chown shaun:shaun "$C"
 
 # iPhone home-screen tags for terminal.shaunzen.com: custom ttyd index with app meta tags.
 install -d /etc/ttyd
