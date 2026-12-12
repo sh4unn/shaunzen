@@ -70,6 +70,8 @@
   .tool-card:active { background:var(--card); }
   .card-name { font-family:'New Rocker',cursive; font-size:clamp(1.5rem,3vw,2rem); line-height:1.15; color:var(--ink); transition:color 0.25s; position:relative; z-index:1; }
   .card-meta { font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.08em; color:var(--faint); position:relative; z-index:1; display:flex; align-items:center; gap:0.4rem; }
+  .tailnet { font-size:9px; letter-spacing:0.15em; text-transform:uppercase; color:var(--faint); border:1px dashed var(--border); border-radius:2px; padding:0.05rem 0.35rem; }
+  .section-note { font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--faint); margin:0.55rem 0 0; }
   .lock { font-size:9px; letter-spacing:0.15em; text-transform:uppercase; color:var(--muted); border:1px solid var(--border); border-radius:2px; padding:0.05rem 0.35rem; }
 
   .live { color:var(--muted); }
@@ -187,20 +189,42 @@
   </div>
 
   <div class="section-block">
+    <div class="section-label">— Homelab</div>
+    <div class="tool-grid">
+      <a class="tool-card" href="http://homelab" style="--card-color:#2a5a6a;--card-tint:rgba(42,90,106,0.05);"><div class="card-name">Dashboard</div><div class="card-meta"><span data-static>homepage · all apps</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:2283" style="--card-color:#3a6a2a;--card-tint:rgba(58,106,42,0.05);"><div class="card-name">Photos</div><div class="card-meta"><span data-static>immich</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:8096" style="--card-color:#5a3a7a;--card-tint:rgba(90,58,122,0.05);"><div class="card-name">Jellyfin</div><div class="card-meta"><span data-static>films &amp; tv</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:8000" style="--card-color:#8a6a20;--card-tint:rgba(138,106,32,0.05);"><div class="card-name">Paperless</div><div class="card-meta"><span data-static>documents &amp; invoices</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:3000" style="--card-color:#c45e2a;--card-tint:rgba(196,94,42,0.05);"><div class="card-name">Forgejo</div><div class="card-meta"><span data-static>git mirror</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:3001" style="--card-color:#2a5a6a;--card-tint:rgba(42,90,106,0.05);"><div class="card-name">Uptime</div><div class="card-meta"><span data-static>uptime kuma</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="https://homelab.tail8a9463.ts.net" style="--card-color:#1a2628;--card-tint:rgba(26,38,40,0.05);"><div class="card-name">Vault</div><div class="card-meta"><span data-static>passwords</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:13378" style="--card-color:#5a3a7a;--card-tint:rgba(90,58,122,0.05);"><div class="card-name">Audiobooks</div><div class="card-meta"><span data-static>audiobookshelf</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:8083" style="--card-color:#5a3a7a;--card-tint:rgba(90,58,122,0.05);"><div class="card-name">Library</div><div class="card-meta"><span data-static>calibre-web · ebooks</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:8090" style="--card-color:#c45e2a;--card-tint:rgba(196,94,42,0.05);"><div class="card-name">Notify</div><div class="card-meta"><span data-static>ntfy · alerts</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:8080" style="--card-color:#7a2020;--card-tint:rgba(122,32,32,0.05);"><div class="card-name">Drives</div><div class="card-meta"><span data-static>disk health</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:8989" style="--card-color:#5a3a7a;--card-tint:rgba(90,58,122,0.05);"><div class="card-name">Sonarr</div><div class="card-meta"><span data-static>tv library</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:7878" style="--card-color:#5a3a7a;--card-tint:rgba(90,58,122,0.05);"><div class="card-name">Radarr</div><div class="card-meta"><span data-static>film library</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:9696" style="--card-color:#4a6068;--card-tint:rgba(74,96,104,0.05);"><div class="card-name">Prowlarr</div><div class="card-meta"><span data-static>indexers</span><span class="tailnet">tailnet</span></div></a>
+      <a class="tool-card" href="http://homelab:6767" style="--card-color:#4a6068;--card-tint:rgba(74,96,104,0.05);"><div class="card-name">Bazarr</div><div class="card-meta"><span data-static>subtitles</span><span class="tailnet">tailnet</span></div></a>
+    </div>
+    <p class="section-note">These live on the home server and only open with Tailscale on.</p>
+  </div>
+
+  <div class="section-block">
     <div class="section-label">— Systems</div>
     <div class="tool-grid">
-      <a class="tool-card" href="https://ap-southeast-2.console.aws.amazon.com/console/home?region=ap-southeast-2" style="--card-color:#c45e2a;--card-tint:rgba(196,94,42,0.05);"><div class="card-name">AWS</div><div class="card-meta">console · sydney</div></a>
+      <a class="tool-card" href="https://login.tailscale.com/admin/machines" style="--card-color:#1a2628;--card-tint:rgba(26,38,40,0.05);"><div class="card-name">Tailscale</div><div class="card-meta">machines · tailnet</div></a>
       <a class="tool-card" href="https://dash.cloudflare.com" style="--card-color:#c45e2a;--card-tint:rgba(196,94,42,0.05);"><div class="card-name">Cloudflare</div><div class="card-meta">dash.cloudflare.com</div></a>
       <a class="tool-card" href="https://github.com/sh4unn" style="--card-color:#1a2628;--card-tint:rgba(26,38,40,0.05);"><div class="card-name">GitHub</div><div class="card-meta">github.com/sh4unn</div></a>
     </div>
   </div>
 
-  <!-- ADD NEW CARDS: copy a tool-card line into the right section -->
+  <!-- ADD NEW CARDS: copy a tool-card line into the right section (Work / Life / Homelab / Systems) -->
 </main>
 
 <footer>
   <span>shaunzen.com</span>
-  <span>locked = Cloudflare sign-in · live data only shows when signed in</span>
+  <span>locked = Cloudflare sign-in · tailnet = Tailscale only · live data only shows when signed in</span>
 </footer>
 
 <div class="palette" id="palette" role="dialog" aria-label="Search tools">

@@ -19,7 +19,7 @@ There are no tests, no linting tools, no CI. Correctness is verified by opening 
 
 ## Adding a link
 
-Copy a `tool-card` line in `index.html` into the right section (Work / Life / Systems). Add `<span class="lock">locked</span>` inside `.card-meta` if the target sits behind Cloudflare Access. New local pages also go in the `ASSETS` list in `sw.js` (bump `CACHE`).
+Copy a `tool-card` line in `index.html` into the right section (Work / Life / Homelab / Systems). Add `<span class="lock">locked</span>` inside `.card-meta` if the target sits behind Cloudflare Access, or `<span class="tailnet">tailnet</span>` if it only opens over Tailscale. New local pages also go in the `ASSETS` list in `sw.js` (bump `CACHE`).
 
 ## Theme & design system
 
@@ -84,10 +84,18 @@ Standard home-btn CSS:
 | Host | What | How |
 |------|------|-----|
 | `shaunzen.com` | This launcher | GitHub Pages, Cloudflare DNS |
-| `home.shaunzen.com` | Home Assistant | Cloudflared add-on on the HA box (tunnel `homeassistant`, it rewrites the DNS record on start). No Access: the companion app can't pass it, so HA's own login protects it. Browser Integrity Check is off for this host (config rule) because it blocked the EC2 energy scripts. Reverse-proxy settings (X-Forwarded-For, trusted proxies `172.30.32.0/23`, `fd0c:ac1e:2100::/48`) live in HA's UI since 2026.11, not `configuration.yaml` |
+| `home.shaunzen.com` | Home Assistant | Cloudflared add-on on the HA box (tunnel `homeassistant`, it rewrites the DNS record on start). No Access: the companion app can't pass it, so HA's own login protects it. Browser Integrity Check is off for this host (config rule) because it blocked the (then EC2) energy scripts. Reverse-proxy settings (X-Forwarded-For, trusted proxies `172.30.32.0/23`, `fd0c:ac1e:2100::/48`) live in HA's UI since 2026.11, not `configuration.yaml` |
 | `energy.shaunzen.com` | Energy dashboard | Cloudflare Access |
-| `terminal.shaunzen.com` | Web terminal on EC2 `claude-code-server` (Sydney) | ttyd on 127.0.0.1:7681 → Cloudflare Tunnel → Cloudflare Access. ttyd rejects requests without `Cf-Access-Authenticated-User-Email` |
+| `terminal.shaunzen.com` | Web terminal on the home server (`homelab`) | ttyd on 127.0.0.1:7681 → Cloudflare Tunnel → Cloudflare Access. ttyd rejects requests without `Cf-Access-Authenticated-User-Email` |
 | `api.shaunzen.com` | Live data for the launcher | Worker `shaunzen-api` (`workers/api/worker.js`), KV `shaunzen-api-state`, behind Access (plus JWT check in the worker). `/agent/*` is an Access bypass authenticated by the `AGENT_SECRET` bearer |
+
+## Home server
+
+Everything that used to run on AWS EC2 (`claude-code-server`, Sydney) is moving to a ThinkCentre at home running Ubuntu Server, Tailscale hostname `homelab`. AWS is being shut down: don't add new AWS dependencies or links.
+
+- The launcher's **Homelab** section links to its apps as `http://homelab:<port>` (Immich 2283, Jellyfin 8096, Paperless 8000, Forgejo 3000, Uptime Kuma 3001, Sonarr 8989, Radarr 7878, Prowlarr 9696, Bazarr 6767, Audiobookshelf 13378, Calibre-Web 8083, ntfy 8090, Scrutiny 8080; Homepage dashboard on 80; Vaultwarden is HTTPS via `tailscale serve` at `https://homelab.tail8a9463.ts.net`). They only open on a device with Tailscale on and MagicDNS enabled. The repo is public, so only hostnames and ports go here: never Tailscale IPs (the `ts.net` name is fine: its certificate is in public CT logs anyway), auth keys, API keys or passwords.
+- Services that need to be reachable off the tailnet (`terminal.`, `api.` callers) go through Cloudflare Tunnel + Access from the home server, as before.
+- `server/install-agent.sh`, `server/finance/setup.sh` and `server/finance/systemd/` still use EC2-era paths (`ec2-user`, SSM). Port them when the jobs move; until then treat the paths as the old layout.
 
 ## Live data (signed-in only)
 
@@ -98,9 +106,9 @@ The launcher is static and public. Everything live comes from `api.shaunzen.com`
 - `GET /training` — data for `training.html`: `training.json` from the private `sh4unn/garmin-training` repo (var `TRAINING_REPO`), passed through as-is and cached 10 min in KV. A nightly GitHub Action there pulls Garmin Connect (activities, resting HR, HRV, sleep; no GPS). The page does all the analysis (gaps, missing session types, fitness/fatigue, build-back ramp). `training.html?demo` renders made-up data. `GITHUB_TOKEN` needs read-only Contents on that repo too.
 - `/finance/*` — data for `finance.html` (Vanguard Super, Vanguard Personal Investor, Macquarie). `GET /finance/summary` returns monthly totals only (balances, contributions, growth inputs, spending by category, budgets, merchants to review, upload log); no transactions or account numbers ever reach the worker in plain text. `POST /finance/upload?type=…` takes an export the page has already encrypted in the browser with the server's RSA public key (`GET /finance/pubkey`; envelope `SZF1`, see the comment in `worker.js`), stored as `fin:up:<id>` for at most 14 days. `POST /finance/budgets` and `POST /finance/categories` queue the page's edits. `finance.html?demo` renders made-up numbers.
 - The launcher's Finance dot comes from `fin:feed`, the Redbark feed health the server puts in its summary (`server/finance/fin/health.py`); `/summary` returns it as `status.finance` and `finance`.
-- `/agent/finance/*` — the EC2 server's side of the above, authenticated with its own `FINANCE_SECRET` bearer (not `AGENT_SECRET`): `GET inbox` (queued uploads, budgets, confirmed categories, typed balances and category moves in one read), `GET upload/<id>`, `POST done`, `POST categories-ack`, `POST balances-ack`, `POST adjustments-ack`, `PUT summary`, `PUT pubkey`. The server decrypts, parses and keeps raw files and the database on its own disk; only the summary comes back. Macquarie doesn't go through uploads any more: the server pulls it from Redbark open banking every 6 hours (`server/finance/fin/redbark.py`, key in `~/finance/.secrets/redbark_token` on the server).
+- `/agent/finance/*` — the home server's side of the above, authenticated with its own `FINANCE_SECRET` bearer (not `AGENT_SECRET`): `GET inbox` (queued uploads, budgets, confirmed categories, typed balances and category moves in one read), `GET upload/<id>`, `POST done`, `POST categories-ack`, `POST balances-ack`, `POST adjustments-ack`, `PUT summary`, `PUT pubkey`. The server decrypts, parses and keeps raw files and the database on its own disk; only the summary comes back. Macquarie doesn't go through uploads any more: the server pulls it from Redbark open banking every 6 hours (`server/finance/fin/redbark.py`, key in `~/finance/.secrets/redbark_token` on the server).
 - `POST /inbox` — capture box. Origin must be `https://shaunzen.com`. Body is plain text.
-- `/agent/heartbeat`, `/agent/inbox`, `/agent/ack` — called every minute by `shaunzen-agent` on the EC2 server (`server/install-agent.sh`). It writes captured notes to `~ec2-user/inbox.md`.
+- `/agent/heartbeat`, `/agent/inbox`, `/agent/ack` — called every minute by `shaunzen-agent` on the home server (`server/install-agent.sh`). It writes captured notes to `~/inbox.md` of the server user.
 - `/agent/shifts` — Teams Shifts as a subscribable calendar. A work Power Automate flow (hourly) POSTs the "List all shifts" output with `Authorization: Bearer <SHIFTS_PUSH_TOKEN>`; calendar apps subscribe to `/agent/shifts/<SHIFTS_FEED_TOKEN>.ics` (`.json` gives current/next shift for HA). One KV key `shifts`, written only on change. Secrets `SHIFTS_PUSH_TOKEN`, `SHIFTS_FEED_TOKEN`; vars `SHIFTS_USER_ID` (keeps just Shaun's shifts) and `SHIFTS_LOCATION` (address or "lat, long"), both dashboard only. Times are Brisbane local (AEST, no DST); unnamed shifts are titled "Work"; identical shifts (same start, end, name) show once.
 - Mini HA dash entities live in the `DASH` array in `workers/api/worker.js`. Look up IDs in `~/GitHub/HomeAssistant/entities/register.md`.
 - Optional worker secrets, set in the Cloudflare dashboard (never commit them): `HA_TOKEN` (HA long-lived token), `GITHUB_TOKEN` (fine-grained PAT, read-only Contents on `sh4unn/book-register`), `HARDCOVER_TOKEN` (legacy fallback). Optional var `BOOKS_REPO` overrides the repo.
@@ -115,8 +123,8 @@ The launcher is static and public. Everything live comes from `api.shaunzen.com`
 | `finance.html` | Finance page — static shell; data from `api.shaunzen.com/finance/summary` after sign-in; uploads encrypted in the browser (no financial data in this public repo) |
 | `books.html` | Reading page — static shell; all data comes from `api.shaunzen.com/books` after sign-in (no reading data in this public repo) |
 | `workers/api/worker.js` | Source of the `api.shaunzen.com` worker |
-| `server/finance/` | finance-sync for `finance.html`: decrypts uploads, parses Macquarie/Vanguard exports, publishes monthly summaries (see its README). Code only; data lives on the server under `~ec2-user/finance` |
-| `server/install-agent.sh` | Installs heartbeat/inbox agent + terminal home-screen tags on the EC2 server |
+| `server/finance/` | finance-sync for `finance.html`: decrypts uploads, parses Macquarie/Vanguard exports, publishes monthly summaries (see its README). Code only; data lives on the home server under `~/finance` |
+| `server/install-agent.sh` | Installs heartbeat/inbox agent + terminal home-screen tags on the home server |
 | `manifest.json` | PWA manifest |
 | `sw.js` | Service worker — caches the launcher shell |
 | `.well-known/appspecific/com.tesla.3p.public-key.pem` | Tesla Fleet API public key — must stay |
