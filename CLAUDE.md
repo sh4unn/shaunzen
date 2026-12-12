@@ -93,7 +93,7 @@ Standard home-btn CSS:
 
 Everything that used to run on AWS EC2 (`claude-code-server`, Sydney) is moving to a ThinkCentre at home running Ubuntu Server, Tailscale hostname `homelab`. AWS is being shut down: don't add new AWS dependencies or links.
 
-- The launcher's **Homelab** section links to its apps as `http://homelab:<port>` (Immich 2283, Jellyfin 8096, Paperless 8000, Forgejo 3000, Uptime Kuma 3001, Sonarr 8989, Radarr 7878, Prowlarr 9696, Bazarr 6767). They only open on a device with Tailscale on and MagicDNS enabled. The repo is public, so only hostnames and ports go here: never Tailscale IPs, auth keys, API keys or passwords.
+- The launcher's **Homelab** section links to its apps as `http://homelab:<port>` (Immich 2283, Jellyfin 8096, Paperless 8000, Forgejo 3000, Uptime Kuma 3001, Sonarr 8989, Radarr 7878, Prowlarr 9696, Bazarr 6767, Audiobookshelf 13378, Calibre-Web 8083, ntfy 8090, Scrutiny 8080; Homepage dashboard on 80; Vaultwarden is HTTPS via `tailscale serve` at `https://homelab.tail8a9463.ts.net`). They only open on a device with Tailscale on and MagicDNS enabled. The repo is public, so only hostnames and ports go here: never Tailscale IPs (the `ts.net` name is fine: its certificate is in public CT logs anyway), auth keys, API keys or passwords.
 - Services that need to be reachable off the tailnet (`terminal.`, `api.` callers) go through Cloudflare Tunnel + Access from the home server, as before.
 - `server/install-agent.sh`, `server/finance/setup.sh` and `server/finance/systemd/` still use EC2-era paths (`ec2-user`, SSM). Port them when the jobs move; until then treat the paths as the old layout.
 
