@@ -2,7 +2,7 @@
 
 Server side of `finance.html`. It turns exports you download yourself into the monthly summary the page shows. Tracking and reporting only, not advice.
 
-No bank or Vanguard logins are used, stored or automated. This folder is code only. All financial data stays on the EC2 server under `~ec2-user/finance` (mode 700):
+No bank or Vanguard logins are used, stored or automated. This folder is code only. All financial data stays on the home server (`homelab`) under `~/finance` of the server user (mode 700). `setup.sh` and the systemd unit still use the old EC2 paths (`ec2-user`) until the move is finished:
 
 | Path | What |
 |---|---|

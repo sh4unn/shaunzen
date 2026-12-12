@@ -1,4 +1,4 @@
-const CACHE = 'shaunzen-v9';
+const CACHE = 'shaunzen-v10';
 const ASSETS = [
   './',
   './index.html',

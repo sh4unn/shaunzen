@@ -2,7 +2,7 @@
 //
 // Every route except /agent/* sits behind Cloudflare Access (your email only);
 // the worker also verifies the Access JWT itself. /agent/* is an Access bypass
-// used by the EC2 server, authenticated with the AGENT_SECRET bearer token.
+// used by the home server, authenticated with the AGENT_SECRET bearer token.
 //
 // Bindings: STATE (KV). Vars: TEAM, AUD, HA_URL, SITE_ORIGIN.
 // Secrets: AGENT_SECRET (set at deploy), HA_TOKEN, GITHUB_TOKEN, HARDCOVER_TOKEN, READ_LATER_TOKEN,
@@ -151,7 +151,7 @@ function b64urlBytes(s) {
 }
 function b64urlText(s) { return new TextDecoder().decode(b64urlBytes(s)); }
 
-// ---------- Agent (EC2 server) ----------
+// ---------- Agent (home server) ----------
 async function agent(req, env, url) {
   const auth = req.headers.get('Authorization') || '';
   if (!env.AGENT_SECRET || !timingSafeEqual(auth, `Bearer ${env.AGENT_SECRET}`)) return new Response('Unauthorized', { status: 401 });
@@ -225,7 +225,7 @@ async function readLater(req, env) {
 // POST /agent/add-book with the same READ_LATER_TOKEN and a body of one line in the "Add books.txt"
 // format, e.g. "Dark Matter - Blake Crouch | read 5" (plain text, or JSON {"line": ...}).
 // Appends it to inbox.txt in the book-register repo; that commit triggers the repo's "Book inbox"
-// GitHub Action, which runs register.py inbox on the EC2 runner and commits books.json.
+// GitHub Action, which runs register.py inbox on the self-hosted runner and commits books.json.
 async function addBookLine(req, env) {
   const auth = req.headers.get('Authorization') || '';
   if (!env.READ_LATER_TOKEN || !timingSafeEqual(auth, `Bearer ${env.READ_LATER_TOKEN}`)) return new Response('Unauthorized', { status: 401 });
@@ -723,7 +723,7 @@ async function followFeed(env, body) {
     const have = feeds.find(x => x.key === s.feed);
     if (have) return { ok: true, existing: true, name: have.name, feeds: feeds.map(({ url, name }) => ({ url, name })) };
     const t = await feedTitle(s.feed);
-    // Substack sometimes refuses cloud servers; the Sunday job runs from the EC2 server, so add it anyway.
+    // Substack sometimes refuses cloud servers; the Sunday job runs from the home server, so add it anyway.
     if (!t.ok && !/substack\.com$/.test(new URL(s.site).hostname) && t.status !== 403) {
       return { error: `couldn’t find a feed at ${s.feed} (${t.status}). Try the writer’s home page or their /feed address.` };
     }
@@ -782,7 +782,7 @@ async function training(env) {
   return v;
 }
 
-// ---------- Coach (weekly training plans from garmin-coach on the EC2 server) ----------
+// ---------- Coach (weekly training plans from garmin-coach on the home server) ----------
 // The server plans each week (Sunday 3pm), POSTs it here and emails a link to plan.html. Approving there marks
 // that exact version (by hash) approved; the server polls /agent/coach/status and writes the workouts to Garmin.
 // Agent routes use the existing AGENT_SECRET (systemd hands it to the coach service). KV: coach:plan:<week>,
@@ -845,7 +845,7 @@ async function coachApprove(env, body, who) {
   return { ok: true, approved: rec.approved };
 }
 
-// ---------- Finance (finance.html ↔ finance-sync on the EC2 server) ----------
+// ---------- Finance (finance.html ↔ finance-sync on the home server) ----------
 // The page encrypts each export in the browser with the server's RSA public key (envelope "SZF1"), so this worker
 // only ever holds ciphertext. The server polls /agent/finance/*, decrypts and parses on its own disk, then PUTs back
 // a summary (monthly totals only: no transactions, no account numbers). Budgets and confirmed categories go the
