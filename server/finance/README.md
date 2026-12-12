@@ -2,7 +2,7 @@
 
 Server side of `finance.html`. It turns exports you download yourself into the monthly summary the page shows. Tracking and reporting only, not advice.
 
-No bank or Vanguard logins are used, stored or automated. This folder is code only. All financial data stays on the home server (`homelab`) under `~/finance` of the server user (mode 700). `setup.sh` and the systemd unit still use the old EC2 paths (`ec2-user`) until the move is finished:
+No bank or Vanguard logins are used, stored or automated. This folder is code only. All financial data stays on the home server (`homelab`) under `~/finance` of the server user (mode 700). `setup.sh` and the systemd unit use the homelab layout (`/home/shaun`); a failed run alerts Shaun via ntfy and Telegram:
 
 | Path | What |
 |---|---|
@@ -55,15 +55,15 @@ Vanguard direct debits on the Macquarie accounts count as money into Personal In
 - Payments to and from people are never sent to Claude. You choose their category on the page.
 - Transfers between your own accounts and loan repayments are not counted as spending.
 
-## Install or update (as root, via SSM)
+## Install or update (on homelab, with sudo)
 
 ```bash
-bash /home/ec2-user/finance/app/server/finance/setup.sh main   # after the first clone
+sudo bash /home/shaun/finance/app/server/finance/setup.sh main   # after the first clone
 ```
 
-On the first install, fetch `setup.sh` from the repo, or clone the repo as ec2-user first.
+On the first install, fetch `setup.sh` from the repo, or clone the repo as shaun first.
 
-## Useful commands (as ec2-user, in `~/finance/app/server/finance`)
+## Useful commands (as shaun, in `~/finance/app/server/finance`)
 
 ```bash
 ../../../.venv/bin/python -m fin.sync --rebuild   # re-read every raw file after a parser change
