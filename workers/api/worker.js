@@ -5,7 +5,7 @@
 // used by the home server, authenticated with the AGENT_SECRET bearer token.
 //
 // Bindings: STATE (KV). Vars: TEAM, AUD, HA_URL, SITE_ORIGIN.
-// Secrets: AGENT_SECRET (set at deploy), HA_TOKEN, GITHUB_TOKEN, HARDCOVER_TOKEN, READ_LATER_TOKEN,
+// Secrets: AGENT_SECRET (set at deploy), RECEIPTS_SECRET, HA_TOKEN, GITHUB_TOKEN, HARDCOVER_TOKEN, READ_LATER_TOKEN,
 // KINDLE_UPLOAD_TOKEN, SHIFTS_PUSH_TOKEN, SHIFTS_FEED_TOKEN (plus var SHIFTS_USER_ID) and FINANCE_SECRET
 // (optional, add them in the Cloudflare dashboard; tiles show "connect" hints until then).
 // GITHUB_TOKEN: fine-grained, read-only Contents on the private book-register repo
@@ -64,6 +64,7 @@ export default {
       if (url.pathname.startsWith('/agent/shifts')) return await shifts(req, env, url);
       if (url.pathname.startsWith('/agent/coach/')) return await coachAgent(req, env, url);
       if (url.pathname.startsWith('/agent/finance/')) return await financeAgent(req, env, url);
+      if (url.pathname.startsWith('/agent/receipts')) return await receiptsAgent(req, env, url);
       if (url.pathname.startsWith('/agent/')) return await agent(req, env, url);
 
       const who = await verifyAccess(req, env);
@@ -120,7 +121,43 @@ export default {
       return cors(env, json({ error: String(e && e.message || e) }, 500));
     }
   },
+
+  // Email Routing sends receipts@ here. Only mail from Shaun's own addresses (RECEIPT_FROM, a dashboard var:
+  // comma-separated, never in this public repo) is kept; the home server collects it within minutes and files
+  // it in Paperless, then it's deleted here. Anything else is rejected.
+  async email(message, env) {
+    const allowed = String(env.RECEIPT_FROM || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+    if (!allowed.includes(String(message.from || '').toLowerCase())) return message.setReject('Not accepted');
+    if (message.rawSize > RECEIPT_MAX_BYTES) return message.setReject('Too large');
+    const raw = await new Response(message.raw).arrayBuffer();
+    const id = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
+    await env.STATE.put(`rcpt:${id}`, raw, { expirationTtl: 14 * 86400 });  // KV keeps it at most 2 weeks
+  },
 };
+
+const RECEIPT_MAX_BYTES = 20 * 1024 * 1024;
+
+// /agent/receipts (RECEIPTS_SECRET): GET → [{id}], GET /<id> → the raw email, POST /done {ids} → deleted.
+async function receiptsAgent(req, env, url) {
+  const auth = req.headers.get('Authorization') || '';
+  if (!env.RECEIPTS_SECRET || !timingSafeEqual(auth, `Bearer ${env.RECEIPTS_SECRET}`)) return new Response('Unauthorized', { status: 401 });
+  const p = url.pathname.slice('/agent/receipts'.length);
+  if (req.method === 'GET' && (p === '' || p === '/')) {
+    const list = await env.STATE.list({ prefix: 'rcpt:' });
+    return json(list.keys.map(k => ({ id: k.name.slice(5) })));
+  }
+  const m = p.match(/^\/([0-9a-z]+-[0-9a-f]{8})$/);
+  if (req.method === 'GET' && m) {
+    const bytes = await env.STATE.get(`rcpt:${m[1]}`, 'arrayBuffer');
+    return bytes ? new Response(bytes, { headers: { 'Content-Type': 'message/rfc822', 'Cache-Control': 'no-store' } }) : json({ error: 'gone' }, 404);
+  }
+  if (req.method === 'POST' && p === '/done') {
+    const ids = ((await req.json()).ids || []).filter(id => /^[0-9a-z]+-[0-9a-f]{8}$/.test(String(id)));
+    await Promise.all(ids.map(id => env.STATE.delete(`rcpt:${id}`)));
+    return json({ ok: true, deleted: ids.length });
+  }
+  return new Response('Not found', { status: 404 });
+}
 
 // ---------- Access JWT ----------
 let certCache = { at: 0, keys: null };

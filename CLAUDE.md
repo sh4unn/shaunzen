@@ -129,3 +129,7 @@ The launcher is static and public. Everything live comes from `api.shaunzen.com`
 | `sw.js` | Service worker — caches the launcher shell |
 | `.well-known/appspecific/com.tesla.3p.public-key.pem` | Tesla Fleet API public key — must stay |
 | `CNAME` | `shaunzen.com` |
+
+## Emailed receipts
+
+Email Routing sends `receipts@shaunzen.com` to the worker's `email()` handler. Only senders listed in the dashboard var `RECEIPT_FROM` are kept (stored raw in KV as `rcpt:<id>`, 14-day expiry); everything else is rejected. The home server polls `/agent/receipts` with `RECEIPTS_SECRET` every 2 minutes, drops each email into Paperless's consume folder as `.eml` (Paperless converts it with local Tika + Gotenberg), then POSTs `/agent/receipts/done` so it's deleted from KV. Never put the allowed addresses in this repo.
