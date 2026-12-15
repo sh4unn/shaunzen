@@ -87,6 +87,7 @@ Standard home-btn CSS:
 | `home.shaunzen.com` | Home Assistant | Cloudflared add-on on the HA box (tunnel `homeassistant`, it rewrites the DNS record on start). No Access: the companion app can't pass it, so HA's own login protects it. Browser Integrity Check is off for this host (config rule) because it blocked the (then EC2) energy scripts. Reverse-proxy settings (X-Forwarded-For, trusted proxies `172.30.32.0/23`, `fd0c:ac1e:2100::/48`) live in HA's UI since 2026.11, not `configuration.yaml` |
 | `energy.shaunzen.com` | Energy dashboard | Cloudflare Access |
 | `terminal.shaunzen.com` | Web terminal on the home server (`homelab`) | ttyd on 127.0.0.1:7681 → Cloudflare Tunnel → Cloudflare Access. ttyd rejects requests without `Cf-Access-Authenticated-User-Email` |
+| `drive.shaunzen.com` | Web view of Shaun's homelab drive (`/tank/drive`) | File Browser Quantum on the home server (port 8085) → Cloudflare Tunnel → Cloudflare Access. The app has its own login too, since the drive holds personal paperwork |
 | `api.shaunzen.com` | Live data for the launcher | Worker `shaunzen-api` (`workers/api/worker.js`), KV `shaunzen-api-state`, behind Access (plus JWT check in the worker). `/agent/*` is an Access bypass authenticated by the `AGENT_SECRET` bearer |
 
 ## Home server
