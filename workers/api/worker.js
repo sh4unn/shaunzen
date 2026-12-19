@@ -132,10 +132,16 @@ export default {
     const raw = await new Response(message.raw).arrayBuffer();
     const id = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
     await env.STATE.put(`rcpt:${id}`, raw, { expirationTtl: 14 * 86400 });  // KV keeps it at most 2 weeks
+    const idx = (await env.STATE.get(RECEIPT_INDEX, 'json')) || [];
+    if (!idx.includes(id)) await env.STATE.put(RECEIPT_INDEX, JSON.stringify([...idx, id].slice(-200)));
   },
 };
 
 const RECEIPT_MAX_BYTES = 20 * 1024 * 1024;
+// The server polls for receipts every few minutes, and KV's free tier allows only 1,000 list operations a
+// day, so the waiting ids are kept in one key (a plain get per poll). A real list runs only when that key is
+// missing, or in the first 5 minutes of each hour (≤ ~120 a day) to pick up anything the index missed.
+const RECEIPT_INDEX = 'rcptidx';
 
 // /agent/receipts (RECEIPTS_SECRET): GET → [{id}], GET /<id> → the raw email, POST /done {ids} → deleted.
 async function receiptsAgent(req, env, url) {
@@ -143,8 +149,15 @@ async function receiptsAgent(req, env, url) {
   if (!env.RECEIPTS_SECRET || !timingSafeEqual(auth, `Bearer ${env.RECEIPTS_SECRET}`)) return new Response('Unauthorized', { status: 401 });
   const p = url.pathname.slice('/agent/receipts'.length);
   if (req.method === 'GET' && (p === '' || p === '/')) {
-    const list = await env.STATE.list({ prefix: 'rcpt:' });
-    return json(list.keys.map(k => ({ id: k.name.slice(5) })));
+    let ids = await env.STATE.get(RECEIPT_INDEX, 'json');
+    if (!Array.isArray(ids) || new Date().getUTCMinutes() < 5) {
+      const listed = (await env.STATE.list({ prefix: 'rcpt:' })).keys.map(k => k.name.slice(5));
+      if (!Array.isArray(ids) || listed.some(id => !ids.includes(id)) || ids.some(id => !listed.includes(id))) {
+        ids = listed;
+        await cachePut(env, RECEIPT_INDEX, ids);
+      }
+    }
+    return json(ids.map(id => ({ id })));
   }
   const m = p.match(/^\/([0-9a-z]+-[0-9a-f]{8})$/);
   if (req.method === 'GET' && m) {
@@ -154,6 +167,9 @@ async function receiptsAgent(req, env, url) {
   if (req.method === 'POST' && p === '/done') {
     const ids = ((await req.json()).ids || []).filter(id => /^[0-9a-z]+-[0-9a-f]{8}$/.test(String(id)));
     await Promise.all(ids.map(id => env.STATE.delete(`rcpt:${id}`)));
+    const idx = (await env.STATE.get(RECEIPT_INDEX, 'json')) || [];
+    const left = idx.filter(id => !ids.includes(id));
+    if (left.length !== idx.length) await cachePut(env, RECEIPT_INDEX, left);
     return json({ ok: true, deleted: ids.length });
   }
   return new Response('Not found', { status: 404 });
@@ -379,7 +395,7 @@ async function listInbox(env) {
 
 // ---------- Summary ----------
 async function summary(env) {
-  const cached = await env.STATE.get('summary', 'json');
+  const cached = await edgeGet('summary');
   const hb = await env.STATE.get('heartbeat', 'json');
   let base = cached && Date.now() - cached.t < CACHE_S * 1000 ? cached.v : null;
   if (!base) {
@@ -390,7 +406,7 @@ async function summary(env) {
       currentlyReading(env),
     ]);
     base = { homeUp, energyUp, ha, reading };
-    await cachePut(env, 'summary', { t: Date.now(), v: base });
+    await edgePut('summary', { t: Date.now(), v: base }, CACHE_S);
   }
   const fresh = hb && (Date.now() - Date.parse(hb.at)) / 1000 < HEARTBEAT_STALE_S;
   const inbox = (await listInbox(env)).length;
@@ -488,7 +504,7 @@ async function repoFile(env, path, repo = env.BOOKS_REPO || 'sh4unn/book-registe
 
 async function books(env) {
   if (!env.GITHUB_TOKEN) return { needs: 'GITHUB_TOKEN' };
-  const cached = await env.STATE.get('books', 'json');
+  const cached = await edgeGet('books');
   if (cached && Date.now() - cached.t < BOOKS_CACHE_S * 1000) return cached.v;
   const [reg, log, recs] = await Promise.all([
     repoFile(env, 'books.json'), repoFile(env, 'reading-log.json'), repoFile(env, 'recommendations.md'),
@@ -498,7 +514,7 @@ async function books(env) {
     return { error: `GitHub can't see books.json in ${env.BOOKS_REPO || 'sh4unn/book-register'}. Give the GITHUB_TOKEN access to that repo (Contents: Read-only).` };
   }
   const v = summariseBooks(JSON.parse(reg).books, JSON.parse(log || '{}'), recs);
-  await cachePut(env, 'books', { t: Date.now(), v });
+  await edgePut('books', { t: Date.now(), v }, BOOKS_CACHE_S);
   return v;
 }
 
@@ -674,7 +690,7 @@ async function addBook(env, b, who) {
     });
     if (put.status === 409 || put.status === 422) continue;  // file changed underneath us: re-read and retry
     if (!put.ok) return { error: `GitHub ${put.status} writing books.json${put.status === 403 ? ': the token needs Contents: Read and write' : ''}` };
-    await Promise.all([env.STATE.delete('books'), env.STATE.delete('summary')]);
+    await Promise.all([edgeDelete('books'), edgeDelete('summary')]);
     return { ok: true, added: true, title, status };
   }
   return { error: 'books.json kept changing, try again' };
@@ -807,7 +823,7 @@ const TRAINING_CACHE_S = 600;
 async function training(env) {
   const token = env.TRAINING_TOKEN || env.GITHUB_TOKEN;
   if (!token) return { needs: 'TRAINING_TOKEN' };
-  const cached = await env.STATE.get('training', 'json');
+  const cached = await edgeGet('training');
   if (cached && Date.now() - cached.t < TRAINING_CACHE_S * 1000) return cached.v;
   const repo = env.TRAINING_REPO || 'sh4unn/garmin-training';
   const raw = await repoFile(env, 'training.json', repo, token);
@@ -815,7 +831,7 @@ async function training(env) {
     return { error: `GitHub can't see training.json in ${repo}. Give the ${env.TRAINING_TOKEN ? 'TRAINING_TOKEN' : 'GITHUB_TOKEN'} access to that repo (Contents: Read-only), and check the Garmin sync has run once.` };
   }
   const v = JSON.parse(raw);
-  await cachePut(env, 'training', { t: Date.now(), v });
+  await edgePut('training', { t: Date.now(), v }, TRAINING_CACHE_S);
   return v;
 }
 
@@ -1060,6 +1076,24 @@ async function financeAgent(req, env, url) {
 // ---------- helpers ----------
 // A cache or heartbeat write must never break a page: if KV refuses (e.g. the free tier's daily write limit),
 // log it and carry on with the fresh value.
+// Short-lived caches (summary, books, training) live in the edge Cache API, not KV: the launcher refreshes
+// /summary every minute while open, and a KV write per refresh used up the free tier's 1,000 writes a day.
+// The Cache API is free, unmetered, and per data centre, which is fine for a cache.
+const EDGE = 'https://api.shaunzen.com/__cache/';
+async function edgeGet(key) {
+  try { const r = await caches.default.match(EDGE + key); return r ? await r.json() : null; }
+  catch { return null; }
+}
+async function edgePut(key, value, ttlS) {
+  try {
+    await caches.default.put(EDGE + key, new Response(JSON.stringify(value), {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ttlS}` },
+    }));
+  } catch (e) { console.warn(`cache put ${key} skipped: ${e.message || e}`); }
+}
+async function edgeDelete(key) {
+  try { await caches.default.delete(EDGE + key); } catch {}
+}
 async function cachePut(env, key, value) {
   try { await env.STATE.put(key, JSON.stringify(value)); }
   catch (e) { console.warn(`KV put ${key} skipped: ${e.message || e}`); }
