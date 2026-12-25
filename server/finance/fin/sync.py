@@ -113,10 +113,10 @@ def main(argv: list[str]) -> int:
     # Macquarie via Redbark (open banking), at most every 6 hours; --redbark forces a fetch now
     if not dry and redbark.enabled():
         try:
-            n_acc, n_new = redbark.sync(con, force="--redbark" in argv)
+            n_acc, n_new, n_gone = redbark.sync(con, force="--redbark" in argv)
             if n_acc:
-                print(f"redbark: {n_acc} accounts, {n_new} new transactions")
-            changed |= n_new > 0
+                print(f"redbark: {n_acc} accounts, {n_new} new transactions, {n_gone} re-issued removed")
+            changed |= n_new > 0 or n_gone > 0
             if n_acc:
                 model.kv_set(con, "redbark_error", None)
         except Exception as e:  # noqa: BLE001 – a Redbark outage must not stop uploads or emails

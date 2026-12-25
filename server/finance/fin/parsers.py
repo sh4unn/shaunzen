@@ -423,7 +423,8 @@ def redbark_json(data: bytes) -> Parsed:
         amt = (t.get("amount") or {}).get("amount")
         if amt is None:
             continue
-        desc = t.get("description") or t.get("merchant_name") or ""
+        # spacing can change when the bank re-issues a transaction; squeeze it so the uid stays the same
+        desc = " ".join((t.get("description") or t.get("merchant_name") or "").split())
         out.txns.append(Txn(d, round(amt / 100, 2), desc, loan_kind(desc) if loan else "", None))
     out.txns.sort(key=lambda t: t.d)
     bal = doc.get("balance")
