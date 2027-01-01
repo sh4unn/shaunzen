@@ -1,7 +1,8 @@
 """Spending categories for Macquarie transactions.
 
 Each description becomes a key:
-  merchant  "WOOLWORTHS DRAYTON" (card purchases, BPAY billers): built-in rule, else Claude suggests, you confirm
+  merchant  "WOOLWORTHS DRAYTON" (card purchases, BPAY billers): your choice, else your choice for its other branches, else
+            built-in rule, else Claude suggests, you confirm
   payee     "TO <name>" / "FROM <name>" (money to or from a person): never sent to Claude; you choose on the page
   transfer  between your own accounts, loan repayments: not spending
   income    interest and the like
@@ -22,23 +23,30 @@ from pathlib import Path
 from . import config
 
 SPEND = config.SPEND_CATEGORIES
-BUILTIN = [  # (substring in the merchant key, category). Generic chains only.
+BUILTIN = [  # (names in the merchant key, category). Generic chains and words only; the first match wins.
+    # A name matches from the start of a word ("WATER" doesn't match "TWINWATER"); a trailing space means the whole word.
     (("CASH WITHDRAWAL", "ATM "), "Cash withdrawals"),
-    ((" ELEVEN ", "BAYWASH", "CAR WASH"), "Transport"),
-    (("PYPL PAYIN", "ZIPPAY", "ZIPMONEY", "ZIP PAY", "AFTERPAY", "HUMM", "KLARNA"), "Buy now, pay later"),
-    (("WOOLWORTHS", "COLES", "ALDI", "IGA ", "HARRIS FARM", "FOODWORKS", "FOODWO"), "Groceries"),
+    (("BAYWASH", "CAR WASH", "WASH DEPOT"), "Transport"),
+    (("PYPL PAYIN", "ZIPPAY", "ZIPMONEY", "ZIP PAY", "AFTERPAY", "HUMM ", "KLARNA"), "Buy now, pay later"),
+    (("WOOLWORTHS", "COLES ", "ALDI ", "IGA ", "HARRIS FARM", "FOODWORKS", "FOODWO"), "Groceries"),
+    (("NOVOTEL", "IBIS ", "MERCURE", "RYDGES", "HILTON", "MARRIOTT", "MANTRA ", "MOTEL", "HOTELS.COM"), "Travel"),
     (("UBER EATS", "UBER *EATS", "MENULOG", "DOORDASH", "GUZMAN", "GYG", "MCDONALD", "KFC", "SUBWAY", "HUNGRY JACK", "DOMINO",
-      "CAFE", "COFFEE", "BAKERY", "ZARRAFFA", "STARBUCKS", "SUSHI", "PIZZA", "BURGER", "HJS", "HJ S"), "Dining out"),
-    (("SHELL", "AMPOL", "CALTEX", "7-ELEVEN", "7 ELEVEN", "BP ", "UNITED PETROL", "TRANSLINK", "GO CARD", "LINKT", "UBER TRIP",
-      "UBER *TRIP", "PARKING", "TESLA"), "Transport"),
+      "CAFE", "COFFEE", "BAKERY", "BAKEHOUSE", "ZARRAFFA", "STARBUCKS", "SUSHI", "PIZZA", "BURGER", "KEBAB", "HJS", "HJ S"), "Dining out"),
+    (("HOTEL", "TAVERN", "BREWING", "BREWERY", "BWS ", "DAN MURPHY", "LIQUORLAND", "BOTTLEMART"), "Dining out"),   # pubs and bottle shops
+    (("SHELL ", "AMPOL", "CALTEX", "ELEVEN ", "BP ", "UNITED PETROL", "PETROLEUM", "PEARL ENERGY", "REDDY EXPRESS", "CHEVRON",
+      "PUMP ", "FUELS "), "Dining out"),   # servos: snacks, not fuel
+    (("TRANSLINK", "GO CARD", "LINKT", "UBER TRIP", "UBER *TRIP", "PARKING", "TESLA", "EVIE NETWORKS", "CHARGEFOX"), "Transport"),
     (("SPOTIFY", "NETFLIX", "STAN.COM", "DISNEY", "YOUTUBE", "APPLE.COM", "BINGE", "KAYO", "CINEMA", "EVENT ", "SEA LIFE"), "Entertainment"),
+    (("CHIPMUNKS", "PLAY CENTRE", "PLAYCENTRE"), "Family"),
     (("CHEMIST", "PHARMACY", "PRICELINE", "PHYSIO", "DENTAL", "MEDICAL", "GYM", "FITNESS", "HYROX", "BARBER"), "Health & fitness"),
-    (("KMART", "BUNNINGS", "JB HI", "AMAZON", "TARGET", "BIG W", "OFFICEWORKS", "IKEA", "SYDNEY TOOLS", "MYER", "DAVID JONES",
-      "BIKES", "REBEL", "ANACONDA", "EBAY"), "Shopping"),
-    (("ORIGIN", "AGL", "ENERGEX", "ENERGY", "TELSTRA", "OPTUS", "VODAFONE", "AUSSIE BROADBAND", "COUNCIL", "URBAN UTILITIES",
-      "WATER", "INSURANCE", "BUPA", "MEDIBANK", "NRMA", "RACQ", "RATES", "DEFT", "SUPERLOOP", "STARLINK"), "Utilities"),
-    (("QANTAS", "VIRGIN AUS", "JETSTAR", "AIRBNB", "BOOKING.COM", "HOTEL", "EXPEDIA"), "Travel"),
+    (("KMART", "BUNNINGS", "JB HI", "AMAZON", "TARGET ", "BIG W ", "OFFICEWORKS", "IKEA", "SYDNEY TOOLS", "MYER ", "DAVID JONES",
+      "BIKES", "REBEL ", "ANACONDA", "EBAY"), "Shopping"),
+    (("ORIGIN ", "AGL ", "ENERGEX", "ENERGY", "TELSTRA", "OPTUS", "VODAFONE", "AUSSIE BROADBAND", "COUNCIL", "URBAN UTILITIES",
+      "WATER ", "INSURANCE", "BUPA", "MEDIBANK", "NRMA", "RACQ", "RATES ", "DEFT ", "SUPERLOOP", "STARLINK"), "Utilities"),
+    (("QANTAS", "VIRGIN AUS", "JETSTAR", "AIRBNB", "BOOKING.COM", "EXPEDIA"), "Travel"),
 ]
+_BUILTIN = [(re.compile(r"(?<![A-Z])(?:" + "|".join(re.escape(n.rstrip()) + (r"(?![A-Z])" if n.endswith(" ") else "") for n in names) + ")"), cat)
+            for names, cat in BUILTIN]
 STATES = {"QL", "QLD", "NS", "NSW", "VI", "VIC", "SA", "WA", "TA", "TAS", "NT", "ACT", "AU", "AUS"}
 
 
@@ -75,10 +83,23 @@ def rule_id(key: str) -> str:
 
 
 def builtin(key: str) -> str | None:
-    k = f" {key} "
-    for subs, cat in BUILTIN:
-        if any(s in k for s in subs):
-            return cat
+    return next((cat for rx, cat in _BUILTIN if rx.search(key)), None)
+
+
+def learned(key: str, rules: dict[str, tuple[str, str]]) -> str | None:
+    """Your own choices for other branches of the same merchant. rules: key -> (category, source).
+
+    Same first two words as a merchant you've sorted, or the same first word as at least two of them. Every rule that
+    shares those words has to agree, so a first word like a suburb or "THE" teaches nothing.
+    """
+    words = key.split()
+    for n, need in ((2, 1), (1, 2)):
+        if len(words) < n or len("".join(words[:n])) < 4:
+            continue
+        same = [v for k, v in rules.items() if k != key and not k.startswith(("TO ", "FROM ")) and k.split()[:n] == words[:n]]
+        mine = [cat for cat, source in same if source == "user"]
+        if len(mine) >= need and len({cat for cat, _ in same}) == 1:
+            return mine[0]
     return None
 
 
@@ -111,17 +132,22 @@ def refresh(con) -> int:
         if kind in ("merchant", "payee") and not (kind == "merchant" and t["amount"] > 0 and not t["desc"].lower().startswith("refund")):
             c = counts.setdefault(key, [kind, 0, t["amount"]])
             c[1] += 1
-    existing = load_rules(con)
+    existing = {r["key"]: (r["category"], r["source"]) for r in con.execute("SELECT key, category, source FROM rules")}
     new_merchants = []
     for key, (kind, n, amount) in counts.items():
         con.execute("UPDATE rules SET seen=? WHERE key=?", (n, key))
-        b = builtin(key) if kind == "merchant" else None
+        if key in existing and existing[key][1] == "user":
+            continue            # your choice always wins
+        # then what you chose for other branches, then the built-in list (both also correct older automatic guesses)
+        cat, source = (learned(key, existing), "learned") if kind == "merchant" else (None, "")
+        if not cat and kind == "merchant":
+            cat, source = builtin(key), "builtin"
         if key in existing:
-            if b:   # a built-in rule beats an unconfirmed suggestion made before it existed
-                con.execute("UPDATE rules SET category=?, source='builtin', confirmed=1 WHERE key=? AND confirmed=0", (b, key))
+            if cat and (cat, source) != existing[key]:
+                con.execute("UPDATE rules SET category=?, source=?, confirmed=1 WHERE key=?", (cat, source, key))
             continue
-        if b:
-            con.execute("INSERT INTO rules VALUES (?,?,?,?,?,?)", (key, rule_id(key), b, "builtin", 1, n))
+        if cat:
+            con.execute("INSERT INTO rules VALUES (?,?,?,?,?,?)", (key, rule_id(key), cat, source, 1, n))
         elif kind == "payee":
             con.execute("INSERT INTO rules VALUES (?,?,?,?,?,?)", (key, rule_id(key), config.INCOME if key.startswith("FROM ") else "Other", "auto", 0, n))
         else:
@@ -166,7 +192,9 @@ def ask_claude(keys: list[str]) -> dict[str, str]:
     for i in range(0, len(keys), 80):
         batch = keys[i:i + 80]
         prompt = ("Australian card-statement merchant names (shortened, location removed). For each, pick the most likely "
-                  f"spending category from: {', '.join(SPEND)}. Use Other if unsure.\n\n" + "\n".join(batch))
+                  f"spending category from: {', '.join(SPEND)}. In Australia a 'hotel' is usually a pub: pubs, bottle shops, servos "
+                  "and takeaway are Dining out. Children's activities and play centres are Family. Florists are Gifts & donations. "
+                  "Use Other if unsure.\n\n" + "\n".join(batch))
         cmd = [claude, "-p", "--output-format", "json", "--model", config.MODEL, "--tools", "", "--json-schema", json.dumps(SCHEMA),
                "--no-session-persistence", "--strict-mcp-config"]
         try:
