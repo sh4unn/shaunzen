@@ -103,6 +103,29 @@ def learned(key: str, rules: dict[str, tuple[str, str]]) -> str | None:
     return None
 
 
+def shop_names() -> dict[str, str]:
+    """Merchant key -> the tidy shop name the bank feed gives some payments ("BWS", "7-ELEVEN"), upper case."""
+    out = {}
+    for p in config.RAW.glob("rb-*.json"):
+        for t in json.loads(p.read_text())["transactions"].values():
+            if t.get("merchant_name"):
+                out[describe(t.get("description") or "")[0]] = t["merchant_name"].upper()
+    return out
+
+
+def learned_shop(key: str, rules: dict[str, tuple[str, str]], names: dict[str, str]) -> str | None:
+    """Like learned(), for keys the feed gives the same shop name (two spellings of one chain)."""
+    name = names.get(key)
+    same = [v for k, v in rules.items() if k != key and name and names.get(k) == name]
+    return same[0][0] if any(src == "user" for _, src in same) and len({cat for cat, _ in same}) == 1 else None
+
+
+def fingerprint(con) -> str:
+    """Changes when any rule changes, in the table or in the built-in list, so the page is republished."""
+    rows = [tuple(r) for r in con.execute("SELECT key, category, confirmed FROM rules ORDER BY key")]
+    return hashlib.sha256(json.dumps([rows, BUILTIN]).encode()).hexdigest()
+
+
 def load_rules(con) -> dict[str, str]:
     return {r["key"]: r["category"] for r in con.execute("SELECT key, category FROM rules")}
 
@@ -133,15 +156,16 @@ def refresh(con) -> int:
             c = counts.setdefault(key, [kind, 0, t["amount"]])
             c[1] += 1
     existing = {r["key"]: (r["category"], r["source"]) for r in con.execute("SELECT key, category, source FROM rules")}
+    names = shop_names()
     new_merchants = []
     for key, (kind, n, amount) in counts.items():
         con.execute("UPDATE rules SET seen=? WHERE key=?", (n, key))
         if key in existing and existing[key][1] == "user":
             continue            # your choice always wins
         # then what you chose for other branches, then the built-in list (both also correct older automatic guesses)
-        cat, source = (learned(key, existing), "learned") if kind == "merchant" else (None, "")
+        cat, source = (learned(key, existing) or learned_shop(key, existing, names), "learned") if kind == "merchant" else (None, "")
         if not cat and kind == "merchant":
-            cat, source = builtin(key), "builtin"
+            cat, source = builtin(key) or builtin(names.get(key, "")), "builtin"
         if key in existing:
             if cat and (cat, source) != existing[key]:
                 con.execute("UPDATE rules SET category=?, source=?, confirmed=1 WHERE key=?", (cat, source, key))
