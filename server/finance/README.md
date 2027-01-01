@@ -50,8 +50,8 @@ Vanguard direct debits on the Macquarie accounts count as money into Personal In
 
 ## Categories
 
-- Card merchants are matched first by the built-in rules in `fin/categorise.py`.
-- Anything left gets a suggestion from `claude -p` (Haiku). Claude sees **merchant names only**: no amounts, dates, people's names or account numbers.
+- Your own choice for a merchant always wins. A new branch of a merchant you have sorted gets the same category (`learned` in `fin/categorise.py`), then the built-in rules there apply. Changing a built-in rule also re-sorts past payments it covers, except ones you chose.
+- Any other merchant gets a suggestion from `claude -p` (Haiku). Claude sees **merchant names only**: no amounts, dates, people's names or account numbers.
 - Payments to and from people are never sent to Claude. You choose their category on the page.
 - Transfers between your own accounts and loan repayments are not counted as spending.
 
