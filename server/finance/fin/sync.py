@@ -131,6 +131,9 @@ def main(argv: list[str]) -> int:
         print(f"feed: {feed['status']}")
         changed = True
 
+    # a category changed outside the page (the weekly Telegram question) or in the built-in list
+    changed |= categorise.fingerprint(con) != model.kv_get(con, "rules_hash")
+
     if changed:
         results = model.rebuild(con)
         new_suggestions = categorise.refresh(con)
@@ -159,6 +162,7 @@ def main(argv: list[str]) -> int:
                 con.commit()
                 print("summary published")
             model.kv_set(con, "feed", feed)
+            model.kv_set(con, "rules_hash", categorise.fingerprint(con))
             con.commit()
     if not dry:
         if done:
